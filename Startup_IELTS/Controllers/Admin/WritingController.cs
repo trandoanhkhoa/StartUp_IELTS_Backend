@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Startup_IELTS.DTOs;
 using Startup_IELTS.Models;
@@ -8,6 +8,7 @@ using System.ComponentModel;
 namespace Startup_IELTS.Controllers.Admin
 {
     [ApiController]
+    [Authorize(Roles = "Admin")]
 
     [Route("api/admin")]
     public class WritingController : Controller

@@ -11,25 +11,29 @@ using System.Text.Json;
 namespace Startup_IELTS.Controllers
 {
     [ApiController]
-    [AllowAnonymous]
     [Route("api/writing")]
     public class WritingController : Controller
     {
 
         private readonly StartupIeltsContext _db;
         private readonly IHttpClientFactory _httpClientFactory;
-        public WritingController(StartupIeltsContext db, IHttpClientFactory httpClientFactory)
+        private readonly IConfiguration _config;
+        public WritingController(StartupIeltsContext db, IHttpClientFactory httpClientFactory, IConfiguration config)
         {
             _db = db;
             _httpClientFactory = httpClientFactory;
+            _config = config;
         }
+        [AllowAnonymous]
         [HttpGet("getwritings")]
-        public async Task<IActionResult> GetAll(int page = 1,int pageSize = 10,string? search = null,string? taskType = null,string? status = "all")
+        public async Task<IActionResult> GetAll(int page = 1,int pageSize = 10,string? search = null,string? taskType = null,string? status = "visible", string? source = null, string? type = null, string? category = null)
         {
-            var query = _db.Writings.AsQueryable();
+            page = Math.Clamp(page, 1, 10000);
+            pageSize = Math.Clamp(pageSize, 1, 100);
+            var query = _db.Writings.AsNoTracking().Where(w => w.Hide != true);
 
             if (!string.IsNullOrWhiteSpace(search))
-                query = query.Where(x => x.Question.Contains(search));
+                query = query.Where(x => EF.Functions.ILike(x.Question, "%" + search + "%") || (x.Title != null && EF.Functions.ILike(x.Title, "%" + search + "%")));
 
             if (!string.IsNullOrEmpty(taskType) && taskType != "all")
                 query = query.Where(x => x.TaskType == taskType);
@@ -39,6 +43,9 @@ namespace Startup_IELTS.Controllers
             else if (status == "hidden")
                 query = query.Where(x => x.Hide == true);
 
+            if (!string.IsNullOrWhiteSpace(source) && source != "all") query = query.Where(x => x.Source == source);
+            if (!string.IsNullOrWhiteSpace(type) && type != "all") query = query.Where(x => x.Type == type);
+            if (!string.IsNullOrWhiteSpace(category) && category != "all") query = query.Where(x => x.Category == category);
             var totalItems = await query.CountAsync();
 
             var items = await query
@@ -57,21 +64,28 @@ namespace Startup_IELTS.Controllers
             });
         }
 
+        [AllowAnonymous]
+        [HttpGet("filters")]
+        public async Task<IActionResult> GetFilters() => Ok(await _db.Writings.AsNoTracking().Where(w => w.Hide != true)
+            .Select(w => new { w.TaskType, w.Source, w.Type, w.Category }).Distinct().ToListAsync());
+
+        [AllowAnonymous]
         [HttpGet("getWritingById/{id}")]
         public async Task<IActionResult> GetById(int id)
         {
             var writing = await _db.Writings.FindAsync(id);
-            if (writing == null) return NotFound();
+            if (writing == null || writing.Hide == true) return NotFound();
 
             return Ok(writing);
         }
+        [Authorize]
         [HttpPost("getresult")]
         public async Task<IActionResult> GetResult([FromBody]WritingTest data)
         {
-            // groq_api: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
             //Environment.GetEnvironmentVariable("DEEPSEEK_API_KEY");
 
-            string apiKey = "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";
+            string? apiKey = _config["WritingAi:ApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey)) return StatusCode(503, new { message = "Dich vu cham Writing chua duoc cau hinh." });
 
             string endpoint = "https://api.groq.com/openai/v1/chat/completions";
 
@@ -278,10 +292,12 @@ VALIDATION RULES:
             return Ok(finalResult);
         }
 
+        [Authorize]
         [HttpPost("getvocabularyandstructure")]
         public async Task<IActionResult> GetVocabularyAndStructure([FromBody] WritingImprove data)
         {
-            string apiKey = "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";
+            string? apiKey = _config["WritingAi:ApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey)) return StatusCode(503, new { message = "Dich vu cham Writing chua duoc cau hinh." });
 
             string endpoint = "https://api.groq.com/openai/v1/chat/completions";
 
@@ -395,10 +411,12 @@ Follow EXACTLY this JSON structure:
             return Ok(finalResult);
         }
 
+        [Authorize]
         [HttpPost("upgradewriting")]
         public async Task<IActionResult> UpgradeWriting([FromBody] WritingTest data)
         {
-            string apiKey = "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";
+            string? apiKey = _config["WritingAi:ApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey)) return StatusCode(503, new { message = "Dich vu cham Writing chua duoc cau hinh." });
 
             string endpoint = "https://api.groq.com/openai/v1/chat/completions";
 

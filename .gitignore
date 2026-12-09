@@ -361,3 +361,13 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Audio files
+*.mp3
+*.wav
+*.m4a
+*.ogg
+
+# Other large media
+*.mp4
+*.mov
