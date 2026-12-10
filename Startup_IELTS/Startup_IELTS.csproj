@@ -32,4 +32,12 @@
     <Folder Include="Controllers\Teacher\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Listening/exercise-images/*.png">
+      <Link>exercise-images/%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

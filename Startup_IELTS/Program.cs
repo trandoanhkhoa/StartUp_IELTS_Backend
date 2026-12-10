@@ -80,6 +80,16 @@ var app = builder.Build();
 
 app.UseCors("AllowReact");
 
+var bundledExerciseImages = Path.Combine(AppContext.BaseDirectory, "exercise-images");
+if (Directory.Exists(bundledExerciseImages))
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(bundledExerciseImages),
+        RequestPath = "/listening/exercise-images"
+    });
+}
+
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(
