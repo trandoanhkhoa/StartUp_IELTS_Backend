@@ -69,7 +69,7 @@ builder.Services.AddCors(options =>
         policy =>
         {
             policy
-                .WithOrigins("http://localhost:5173")
+                .WithOrigins("http://localhost:5173", "https://penielts.vercel.app")
                 .AllowAnyHeader()
                 .AllowAnyMethod();
         });
@@ -77,6 +77,8 @@ builder.Services.AddCors(options =>
 
 
 var app = builder.Build();
+
+app.UseCors("AllowReact");
 
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -94,7 +96,6 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-app.UseCors("AllowReact");
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
