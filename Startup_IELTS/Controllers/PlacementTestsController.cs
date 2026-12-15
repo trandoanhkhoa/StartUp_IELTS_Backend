@@ -13,7 +13,9 @@ public sealed class PlacementTestsController(StartupIeltsContext db) : Controlle
 {
     public sealed record Score(string Title, int Correct, int Total, bool Available);
     public sealed record Submission(Guid Id, string Name, Score[] Scores, string Suggestion,
-        Dictionary<string, string> Essays);
+        Dictionary<string, string> Essays,
+        [Required, RegularExpression(@"[+]?[0-9]{8,15}")] string Phone,
+        [Required, EmailAddress, MaxLength(254)] string Email);
     public sealed record Result(string Name, DateTime SubmittedAt, string Report);
 
     private Task EnsureTable(CancellationToken ct) => db.Database.ExecuteSqlRawAsync("""
@@ -39,7 +41,7 @@ public sealed class PlacementTestsController(StartupIeltsContext db) : Controlle
             return BadRequest();
 
         await EnsureTable(ct);
-        var report = JsonSerializer.Serialize(new { input.Scores, input.Suggestion, input.Essays },
+        var report = JsonSerializer.Serialize(new { input.Scores, input.Suggestion, input.Essays, input.Phone, input.Email },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO placement_submissions (id, name, report)
