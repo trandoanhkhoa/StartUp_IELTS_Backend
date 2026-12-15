@@ -15,8 +15,9 @@ public sealed class PlacementTestsController(StartupIeltsContext db) : Controlle
     public sealed record Submission(Guid Id, string Name, Score[] Scores, string Suggestion,
         Dictionary<string, string> Essays,
         [Required, RegularExpression(@"[+]?[0-9]{8,15}")] string Phone,
-        [Required, EmailAddress, MaxLength(254)] string Email);
-    public sealed record Result(string Name, DateTime SubmittedAt, string Report);
+        [Required, EmailAddress, MaxLength(254)] string Email,
+        [Required] Dictionary<string, int> Answers);
+    public sealed record Result(Guid Id, string Name, DateTime SubmittedAt, string Report);
 
     private Task EnsureTable(CancellationToken ct) => db.Database.ExecuteSqlRawAsync("""
         CREATE TABLE IF NOT EXISTS placement_submissions (
@@ -29,7 +30,7 @@ public sealed class PlacementTestsController(StartupIeltsContext db) : Controlle
         """, ct);
 
     [AllowAnonymous]
-    [HttpPost]
+    [HttpPost("complete")]
     [RequestSizeLimit(131072)]
     public async Task<IActionResult> Submit(Submission input, CancellationToken ct)
     {
@@ -37,18 +38,34 @@ public sealed class PlacementTestsController(StartupIeltsContext db) : Controlle
             input.Scores.Length is < 1 or > 10 || input.Scores.Any(s => s == null ||
                 string.IsNullOrWhiteSpace(s.Title) || s.Title.Length > 100 ||
                 s.Total is < 1 or > 500 || s.Correct < 0 || s.Correct > s.Total) ||
-            input.Suggestion.Length > 200 || input.Essays.Count > 2)
+            input.Suggestion.Length > 200 || input.Essays.Count > 2 ||
+            input.Answers.Any(a => a.Value is < 0 or > 10))
             return BadRequest();
 
         await EnsureTable(ct);
-        var report = JsonSerializer.Serialize(new { input.Scores, input.Suggestion, input.Essays, input.Phone, input.Email },
+        var report = JsonSerializer.Serialize(new { input.Scores, input.Suggestion, input.Essays, input.Phone, input.Email, input.Answers },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var written = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO placement_submissions (id, name, report)
             VALUES ({input.Id}, {input.Name.Trim()}, {report})
-            ON CONFLICT (id) DO NOTHING
+            ON CONFLICT (id) DO UPDATE SET report = EXCLUDED.report
+            WHERE placement_submissions.name = EXCLUDED.name
+              AND placement_submissions.report::jsonb = EXCLUDED.report::jsonb
             """, ct);
-        return NoContent();
+        return written == 1 ? Ok(new { input.Id }) : Conflict();
+    }
+
+    [Authorize(Roles = "Teacher,Admin")]
+    [HttpGet("{id:guid}")]
+    [ResponseCache(NoStore = true)]
+    public async Task<IActionResult> Detail(Guid id, CancellationToken ct)
+    {
+        await EnsureTable(ct);
+        var result = await db.Database.SqlQuery<Result>($"""
+            SELECT id AS "Id", name AS "Name", submitted_at AS "SubmittedAt", report AS "Report"
+            FROM placement_submissions WHERE id = {id}
+            """).SingleOrDefaultAsync(ct);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [Authorize(Roles = "Teacher,Admin")]
@@ -64,7 +81,8 @@ public sealed class PlacementTestsController(StartupIeltsContext db) : Controlle
         var terms = System.Text.RegularExpressions.Regex.Replace(normalized, @"\p{Mn}", "")
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
         return Ok(await db.Database.SqlQuery<Result>($"""
-            SELECT name AS "Name", submitted_at AS "SubmittedAt", report AS "Report"
+            SELECT id AS "Id", name AS "Name", submitted_at AS "SubmittedAt",
+                   (report::jsonb - 'answers')::text AS "Report"
             FROM placement_submissions
             WHERE NOT EXISTS (
                 SELECT 1 FROM unnest({terms}::text[]) AS word(term)
