@@ -56,6 +56,22 @@ public sealed partial class ClassroomsController
     }
 
     [Authorize(Roles = Managers)]
+    [HttpDelete("{classId:guid}/assignments/{assignmentId:guid}")]
+    public async Task<IActionResult> DeleteAssignment(Guid classId, Guid assignmentId, CancellationToken ct)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(ct);
+        if (!await LockOpenClass(ManagedClasses.Where(item => item.Id == classId), ct)) return NotFound();
+
+        // Recipient rows cascade, while practice attempts retain their results via ON DELETE SET NULL.
+        var deleted = await context.ClassAssignments
+            .Where(item => item.Id == assignmentId && item.ClassroomId == classId)
+            .ExecuteDeleteAsync(ct);
+        if (deleted == 0) return NotFound();
+        await transaction.CommitAsync(ct);
+        return NoContent();
+    }
+
+    [Authorize(Roles = Managers)]
     [HttpPost("{classId:guid}/assignments")]
     public async Task<IActionResult> CreateAssignment(Guid classId, AssignmentInput input, CancellationToken ct)
     {

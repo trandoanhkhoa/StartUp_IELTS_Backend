@@ -169,10 +169,15 @@ public sealed partial class ClassroomsController
         {
             var lessons = course.Template.Content.Deserialize<CourseContent>(CourseJson)!.Lessons;
             var lessonIds = lessons.Select(lesson => lesson.Id).ToHashSet();
+            var exerciseIds = lessons.SelectMany(lesson => lesson.Exercises).Select(item => item.Id).ToHashSet();
             return new
             {
                 course.Id, course.Template.Content, students = roster,
-                progress = byCourse[course.Id].Where(item => lessonIds.Contains(item.ItemId) || item.AttemptId.HasValue)
+                editableTemplate = !User.IsInRole("Student") && course.Template.ArchivedAt == null &&
+                    (IsAdmin || course.Template.TeacherId == UserId)
+                    ? new { course.Template.Id, course.Template.Revision } : null,
+                progress = byCourse[course.Id].Where(item => lessonIds.Contains(item.ItemId) ||
+                    (item.AttemptId.HasValue && exerciseIds.Contains(item.ItemId)))
             };
         }));
     }
