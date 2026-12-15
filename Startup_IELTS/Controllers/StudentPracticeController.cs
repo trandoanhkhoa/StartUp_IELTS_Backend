@@ -95,13 +95,13 @@ public sealed class StudentPracticeController(StartupIeltsContext db) : Controll
             ? await db.Database.BeginTransactionAsync(ct) : null;
         if (courseExercise)
         {
-            var course = await db.ClassCourses.AsNoTracking().SingleOrDefaultAsync(item => item.Id == input.CourseId, ct);
+            var course = await db.ClassCourses.AsNoTracking().Include(item => item.Template).SingleOrDefaultAsync(item => item.Id == input.CourseId, ct);
             var userId = UserId;
             if (course is null || !await ClassroomsController.LockOpenClass(db.Classrooms.Where(item =>
                 item.Id == course.ClassroomId && item.Members.Any(member => member.StudentId == userId)), ct))
                 return NotFound();
 
-            var content = course.Content.Deserialize<ClassroomsController.CourseContent>(ClassroomsController.CourseJson)!;
+            var content = course.Template.Content.Deserialize<ClassroomsController.CourseContent>(ClassroomsController.CourseJson)!;
             if (!content.Lessons.SelectMany(lesson => lesson.Exercises).Any(exercise =>
                 exercise.Id == input.CourseItemId && exercise.Kind == input.Kind &&
                 exercise.ExerciseId == input.ExerciseId && exercise.Section == input.Section))

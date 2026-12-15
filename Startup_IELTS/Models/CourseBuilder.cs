@@ -19,6 +19,7 @@ public sealed class ClassCourse
 {
     [Column("id")] public Guid Id { get; set; }
     [Column("classroom_id")] public Guid ClassroomId { get; set; }
+    [ForeignKey(nameof(TemplateId))] public CourseTemplate Template { get; set; } = null!;
     [Column("template_id")] public Guid TemplateId { get; set; }
     [Column("content", TypeName = "jsonb")] public JsonElement Content { get; set; }
 }

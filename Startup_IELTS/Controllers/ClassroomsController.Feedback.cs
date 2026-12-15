@@ -71,9 +71,9 @@ public sealed partial class ClassroomsController
         string? lessonTitle = null;
         if (input.ClassCourseId.HasValue)
         {
-            var course = await context.ClassCourses.AsNoTracking()
+            var course = await context.ClassCourses.AsNoTracking().Include(item => item.Template)
                 .SingleOrDefaultAsync(item => item.Id == input.ClassCourseId && item.ClassroomId == classId, ct);
-            lessonTitle = course?.Content.Deserialize<CourseContent>(CourseJson)?.Lessons
+            lessonTitle = course?.Template.Content.Deserialize<CourseContent>(CourseJson)?.Lessons
                 .FirstOrDefault(lesson => lesson.Id == input.LessonId)?.Title;
             if (lessonTitle is null) return BadRequest(new { message = "Buổi học không thuộc lớp này." });
         }

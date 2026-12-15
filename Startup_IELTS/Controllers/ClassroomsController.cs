@@ -38,7 +38,7 @@ public sealed partial class ClassroomsController(StartupIeltsContext db) : Contr
                 item.JoinCode, item.ArchivedAt, item.CreatedAt, item.TeacherId,
                 teacherName = item.Teacher.FullName, studentsCount = item.Members.Count,
                 courses = IsAdmin ? context.ClassCourses.Where(course => course.ClassroomId == item.Id)
-                    .Select(course => course.Content.GetProperty("title").GetString()).ToList() : null,
+                    .Select(course => course.Template.Content.GetProperty("title").GetString()).ToList() : null,
                 assignmentsCount = IsAdmin ? context.ClassAssignments.Count(assignment => assignment.ClassroomId == item.Id) : 0,
                 assignedCount = IsAdmin ? context.AssignmentRecipients.Count(recipient => recipient.Assignment.ClassroomId == item.Id) : 0,
                 completedCount = IsAdmin ? context.AssignmentRecipients.Count(recipient =>

@@ -26,7 +26,7 @@ public sealed partial class ClassroomsController
     private IQueryable<ClassCourse> VisibleCourses(Guid classId)
     {
         var classes = User.IsInRole("Student") ? MyStudentClasses : ManagedClasses;
-        return context.ClassCourses.Where(course => course.ClassroomId == classId &&
+        return context.ClassCourses.Include(course => course.Template).Where(course => course.ClassroomId == classId &&
             classes.Any(item => item.Id == classId));
     }
 
@@ -167,11 +167,11 @@ public sealed partial class ClassroomsController
         var byCourse = progress.ToLookup(item => item.ClassCourseId);
         return Ok(courses.Select(course =>
         {
-            var lessons = course.Content.Deserialize<CourseContent>(CourseJson)!.Lessons;
+            var lessons = course.Template.Content.Deserialize<CourseContent>(CourseJson)!.Lessons;
             var lessonIds = lessons.Select(lesson => lesson.Id).ToHashSet();
             return new
             {
-                course.Id, course.Content, students = roster,
+                course.Id, course.Template.Content, students = roster,
                 progress = byCourse[course.Id].Where(item => lessonIds.Contains(item.ItemId) || item.AttemptId.HasValue)
             };
         }));
@@ -183,7 +183,7 @@ public sealed partial class ClassroomsController
     {
         var course = await VisibleCourses(classId).AsNoTracking().SingleOrDefaultAsync(item => item.Id == courseId, ct);
         if (course is null) return NotFound();
-        var content = course.Content.Deserialize<CourseContent>(CourseJson)!;
+        var content = course.Template.Content.Deserialize<CourseContent>(CourseJson)!;
         if (!content.Lessons.Any(lesson => lesson.Id == itemId))
             return NotFound();
 
@@ -200,7 +200,7 @@ public sealed partial class ClassroomsController
     public async Task<IActionResult> DownloadCourseMaterial(Guid classId, Guid courseId, Guid materialId, CancellationToken ct)
     {
         var course = await VisibleCourses(classId).AsNoTracking().SingleOrDefaultAsync(item => item.Id == courseId, ct);
-        if (course is null || !course.Content.Deserialize<CourseContent>(CourseJson)!.Lessons
+        if (course is null || !course.Template.Content.Deserialize<CourseContent>(CourseJson)!.Lessons
             .Any(lesson => lesson.Materials.Any(file => file.Id == materialId))) return NotFound();
 
         var material = await context.CourseMaterials.AsNoTracking()
