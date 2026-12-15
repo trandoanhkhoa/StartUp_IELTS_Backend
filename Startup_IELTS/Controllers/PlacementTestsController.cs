@@ -56,13 +56,21 @@ public sealed class PlacementTestsController(StartupIeltsContext db) : Controlle
         CancellationToken ct = default)
     {
         await EnsureTable(ct);
-        var term = search?.Trim() ?? "";
+        const int pageSize = 10;
+        var normalized = (search ?? "").Normalize(System.Text.NormalizationForm.FormD)
+            .Replace('Đ', 'D').Replace('đ', 'd').ToLowerInvariant();
+        var terms = System.Text.RegularExpressions.Regex.Replace(normalized, @"\p{Mn}", "")
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
         return Ok(await db.Database.SqlQuery<Result>($"""
             SELECT name AS "Name", submitted_at AS "SubmittedAt", report AS "Report"
             FROM placement_submissions
-            WHERE strpos(lower(name), lower({term})) > 0
+            WHERE NOT EXISTS (
+                SELECT 1 FROM unnest({terms}::text[]) AS word(term)
+                WHERE strpos(lower(translate(regexp_replace(normalize(name, NFD),
+                    U&'[\0300-\036f]', '', 'g'), 'Đđ', 'Dd')), word.term) = 0
+            )
             ORDER BY submitted_at DESC, id
-            LIMIT 21 OFFSET {(page - 1) * 20}
+            LIMIT {pageSize + 1} OFFSET {(page - 1) * pageSize}
             """).ToListAsync(ct));
     }
 }
